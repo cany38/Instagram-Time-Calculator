@@ -1,4 +1,4 @@
-# 📊 Instagram Usage Time Analyzer
+# Instagram Usage Time Analyzer
 
 Ever wondered how much of your life went into Instagram?
 
