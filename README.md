@@ -1,112 +1,83 @@
-# Instagram Usage Time Analyzer
+# Instagram Time Calculator
 
-Ever wondered how much of your life went into Instagram?
+I wanted to know how much time I'd spent on Instagram since I joined. Instagram's export lists when I did things like save a post or send a message. This app uses those timestamps to estimate how long I spent there.
 
-Upload your official Instagram data export (ZIP) and get a complete breakdown of your usage: estimated hours, sessions, active days, monthly trends, hourly habits, devices and login locations. 
-Everything is computed **100 percent locally in your browser**. No server, no uploads, no tracking. 🔒
+## Download
 
-I built this because Instagram settings show no total usage metric anywhere. The export file you download from accounts.instagram.com has the data, this tool turns it into minutes, hours and days you can actually read.
+<p>
+  <a href="https://github.com/cany38/Instagram-Time-Calculator/releases/latest/download/Instagram-Time-Calculator.exe"><img src="docs/assets/download-windows.svg" alt="Download Instagram Time Calculator for Windows" height="44" /></a>
+  <a href="https://github.com/cany38/Instagram-Time-Calculator/releases/latest/download/Instagram-Time-Calculator-Linux-x86_64"><img src="docs/assets/download-linux.svg" alt="Download Instagram Time Calculator for Linux" height="44" /></a>
+</p>
 
-![Homepage](sample_screenshots/homepage.png)
+Both downloads run on x64 computers with a recent browser. The app opens in its own window when it finds Edge, Chrome or Chromium. Otherwise it uses your default browser. The charts work offline. You don't need Python.
 
-## ✨ Features
+On Windows, double click `Instagram-Time-Calculator.exe`. Windows may show a SmartScreen warning because the file isn't signed.
 
-Every screenshot below was generated with the built in sample dataset, so you can preview each feature before uploading your own export.
+On Linux, open the file's properties and allow it to run as a program. Then double click it. If you prefer the terminal, run these commands in the download folder.
 
-### 📊 Usage Statistics
-
-The headline dashboard: total estimated hours converted to days, counted sessions, active days with percentage, daily average, total activity entries and your full activity date range. Everything sits on one glanceable KPI row, and a separate membership card shows how many days have passed since you signed up.
-
-![Usage Statistics](sample_screenshots/statiscits%20example.png)
-
-### 📅 Estimated Monthly Usage
-
-A color coded bar chart of your estimated usage per month, from your very first activity to today. Quiet months stay gray, heavy months turn yellow, orange and red. The chart area scrolls horizontally and supports mouse wheel zoom, with an average reference line so you can compare every month to your overall average.
-
-![Monthly Usage Chart](sample_screenshots/monthly%20usage%20example.png)
-
-### 🕐 Hourly Distribution
-
-See when during the day you actually use Instagram, split into all 24 hours. Each bar is color coded to match that hour of a reference day photo. Filter the chart by last week, last month, last 3 months, last year or all time, and choose between hourly or 6 hour block grouping from the gear menu.
-
-![Hourly Distribution](sample_screenshots/hourly%20usage%20example.png)
-
-### 📆 Yearly Detailed Breakdown
-
-A year by year table: total logged events, counted sessions, active days, estimated hours and the day equivalent per year. Perfect for spotting which year you lived on the platform and which year you barely opened the app.
-
-![Yearly Detailed Breakdown](sample_screenshots/yearly%20detailed%20usage%20example.png)
-
-### 📱 Device Distribution
-
-A doughnut chart of every device that ever logged into your account, with estimated hours and percentage share per device. If the same model appears from multiple IPs, those are merged into one entry. Watching your phone history from 2015 to today is a nostalgia trip on its own.
-
-### 🌍 Location Distribution
-
-A table of where you pressed login, based on IP addresses in your export. City resolution is opt in: nothing is sent anywhere until you click the Resolve IPs to Cities button, and results are cached locally so reanalyzing the same ZIP makes zero repeat requests.
-
-![Device and Location](sample_screenshots/device%20and%20location%20example.png)
-
-### 🖥️ Live Terminal View
-
-Watch the ZIP being scanned source by source in a hacker style overlay: each data file, line count and timestamp as it is parsed. Purely cosmetic, completely mesmerizing.
-
-### 📝 Markdown Report Export
-
-Download the full analysis as a single clean .md file: KPI table, monthly breakdown, yearly breakdown, hourly table, device and location distributions. Ready to paste into your notes or share with a friend.
-
-### 🎭 Sample Data Mode
-
-No export at hand? Hit the sample data button and the app runs instantly on a built in demo dataset spanning 2015 to today with realistic usage patterns. All screenshots in this README come from that dataset.
-
-## 🚀 Installation
-
-No build step, no dependencies to install. It is a static page. Requirement: a modern browser, Python 3 only if you want the auto opening local server.
-
-```bash
-# Option 1: just double click index.html, it even works offline
-
-# Option 2: run the local server (opens your browser automatically)
-python run_app.py
+```sh
+chmod +x Instagram-Time-Calculator-Linux-x86_64
+./Instagram-Time-Calculator-Linux-x86_64
 ```
 
-## ⚡ How To Start
+Choose **Load sample data** to try the charts before you request your own export. The app generates the sample on your computer.
 
-1️⃣ Download your data from Instagram:
+![File picker and sample data option](sample_screenshots/homepage.png)
 
-```text
-Accounts Center > Your information and permissions > Download your information
-Format: JSON
-Date range: All time
-```
+## Get your Instagram data
 
-Old accounts can take 10 minutes or more to export, the file arrives by email.
+1. In Instagram, open **Accounts Center** and go to **Your information and permissions**.
+2. Choose the option to export your information. Select your Instagram profile and save the export to your device.
+3. Pick **JSON** and **All time**. Include activity, messages and login history. The app can't read HTML exports.
+4. When Instagram has your ZIP ready, download it and drop it into the app without extracting it.
 
-2️⃣ Drag the ZIP you received (instagram-username-date.zip) straight onto the drop zone, no extraction needed.
+The activity log shows which files the app could read. Close it to see your results. You can save the tables with **Download Markdown**.
 
-3️⃣ Read your results:
+**Before you share a report**, clear **Include IPs in report** if you'd rather keep your login addresses private. The box starts checked when the export contains IPs.
 
-```text
-Estimated Total: 2,487 hours, about 103 days
-Counted Sessions: 19,824
-Active Days: 1,473 out of 2,403 days, 61.3 percent
-Top Month: May 2020 (135 hours)
-```
+## What counts as a session?
 
-## 🧮 How the Time Estimation Works
+Say you like a post at 09:00, save another at 09:04 and send a message at 09:09. That's nine minutes in one session. If your next action is at 09:25, the app starts a new session and leaves out the 16 minutes in between.
 
-Instagram does not give you screen time, so the app reconstructs it from activity timestamps:
+The cutoff is 10 minutes. A single action counts as one minute, and a session can last up to 24 hours. Staying logged in overnight doesn't count as a night of scrolling.
 
-- Gap of 10 minutes or less between two events: same session, the elapsed time is summed
-- Gap longer than 10 minutes: session ends, the gap is not counted
-- A known login and logout pair: the real session duration is used
-- Logins, likes, comments, story interactions, saved items, searches and sent messages all act as checkpoints on one timeline
+Instagram doesn't record every minute you spend watching videos. The estimate can miss quiet browsing or count time you spent away between two posts. Your phone's screen time will often differ.
 
-## ⚠️ Limitations
-- Only JSON format exports are supported, HTML exports are not
-- Time is an estimate: real screen on time can be lower or higher
-- First and last logins anchor the date range, entries outside those years are ignored
-- Location resolution is IP based, not real GPS position
+For messages, the app uses the sender flag when available. Otherwise it tries the name in the ZIP filename, then the most frequent sender. That guess can be wrong. Incoming messages and story views can mark a day as active without adding minutes.
+
+## Read the charts
+
+The daily average includes days without activity. The date range starts with the earliest event the app found and ends with the latest. Dates use your computer's time zone.
+
+![Estimated hours, active days and daily average](sample_screenshots/statiscits%20example.png)
+
+The dotted line marks your monthly average. Use the zoom buttons or hold Alt while scrolling to change the scale.
+
+![Monthly hours with an average line](sample_screenshots/monthly%20usage%20example.png)
+
+The hourly chart adds up time spent at each hour of the day. Its filters count back from the last timed event in the export.
+
+![Usage by hour of the day](sample_screenshots/hourly%20usage%20example.png)
+
+A session that crosses New Year's Eve counts once in the year it started. Each year gets its share of the minutes.
+
+![Sessions and hours by year](sample_screenshots/yearly%20detailed%20usage%20example.png)
+
+## Devices and login locations
+
+The app divides your estimated hours by each device's share of logins. If you rarely sign out on your phone, that can understate how much you use it. The same rule applies to login IPs.
+
+Your ZIP stays on your computer. Selecting an IP opens IPinfo in your browser and sends that address to the site. The location can be your provider's network or a VPN exit point. The sample uses example addresses with lookup disabled.
+
+![Sample device and network breakdown](sample_screenshots/device%20and%20location%20example.png)
+
+## Run from source
+
+Open `index.html` in a recent browser. Keep the JavaScript and CSS files next to it.
+
+To build both downloads from Linux or WSL, install Go 1.22 or later and run `sh build.sh`. The files go into `dist/`. The launcher copies the bundled app files into the local cache and opens the page without starting a server.
+
+The browser tests use Python, Playwright and Chromium. Run `python -B tests/test_offline.py -v` from the repository root.
 
 ## 📄 License
 

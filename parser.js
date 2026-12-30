@@ -6,23 +6,17 @@
 //
 // Responsibilities:
 //   - Reads Instagram data-export ZIPs via a custom streaming parser
-//   - Maintains all global state: timestamps, sessions, devices, locations
+//   - Collects activity timestamps, devices and login networks
 //   - Provides terminal logging utilities for the hacker-style overlay
 //   - Implements account-owner heuristics (most frequent sender)
 //
-// Exports (globals used by app.js):
-//   rawTimestamps, activeDayTimestamps, rawTimestampSources, loginLogoutPairs,
-//   activityRecords, extraMetadata, ownerName, knownUserGuess,
-//   DATA_SOURCES, handleZipFile, extractAnyTimestamp, loadSampleData
 // ============================================================================
 
 // ========== State Variables ==========
 let rawTimestamps = [];
 let activeDayTimestamps = [];
 let rawTimestampSources = {};
-let loginLogoutPairs = [];
-
-let activityRecords = [];
+let receivedCount = 0;
 
 let extraMetadata = {
     devices: {},
@@ -35,21 +29,10 @@ let extraMetadata = {
 let ownerName = null;          // resolved account owner display name
 let knownUserGuess = null;     // username guess derived from the ZIP filename
 const _senderStats = new Map();   // sender_name
-const _threadParticipants = new Map(); // thread_path
 
 function _learnSender(name) {
     if (!name || typeof name !== 'string') return;
     _senderStats.set(name, (_senderStats.get(name) || 0) + 1);
-}
-
-// Called once per message_N.json. Updates aggregate stats only.
-function _learnThreadParticipants(threadPath, participants) {
-    if (!Array.isArray(participants)) return;
-    const set = _threadParticipants.get(threadPath) || new Set();
-    for (const p of participants) {
-        if (p && typeof p.name === 'string' && p.name) set.add(p.name);
-    }
-    if (set.size) _threadParticipants.set(threadPath, set);
 }
 
 // Called once after enough data is collected.
@@ -120,20 +103,41 @@ async function readZipCentralDirectory(file) {
         if (readU32LE(tailBuf, i) === ZIP_EOCD_SIG) { eocdOffset = i; break; }
     }
     if (eocdOffset === -1) throw new Error('EOCD not found  not a valid ZIP');
-    const cdEntries = readU16LE(tailBuf, eocdOffset + 10);
-    const cdOffset = readU32LE(tailBuf, eocdOffset + 16);
-    const cdBuf = new Uint8Array(await file.slice(cdOffset, size - tailSize + eocdOffset).arrayBuffer());
+    let cdEntries = readU16LE(tailBuf, eocdOffset + 10);
+    let cdOffset = readU32LE(tailBuf, eocdOffset + 16);
+    let directoryEnd = size - tailSize + eocdOffset;
+    if (cdEntries === 65535 || cdOffset === 0xffffffff) {
+        const locator = new Uint8Array(await file.slice(directoryEnd - 20, directoryEnd).arrayBuffer());
+        if (readU32LE(locator, 0) === 0x07064b50) {
+            directoryEnd = readZip64(locator, 8);
+            const header = new Uint8Array(await file.slice(directoryEnd, directoryEnd + 56).arrayBuffer());
+            if (readU32LE(header, 0) !== 0x06064b50) throw new Error('Invalid ZIP64 directory');
+            cdEntries = readZip64(header, 32);
+            cdOffset = readZip64(header, 48);
+        }
+    }
+    const cdBuf = new Uint8Array(await file.slice(cdOffset, directoryEnd).arrayBuffer());
     const entries = [];
     let p = 0;
     for (let i = 0; i < cdEntries; i++) {
-        if (readU32LE(cdBuf, p) !== ZIP_CD_SIG) break;
+        if (readU32LE(cdBuf, p) !== ZIP_CD_SIG) throw new Error('Incomplete ZIP directory');
         const compMethod = readU16LE(cdBuf, p + 10);
-        const compSize = readU32LE(cdBuf, p + 20);
-        const uncompSize = readU32LE(cdBuf, p + 24);
+        let compSize = readU32LE(cdBuf, p + 20);
+        let uncompSize = readU32LE(cdBuf, p + 24);
         const nameLen = readU16LE(cdBuf, p + 28);
         const extraLen = readU16LE(cdBuf, p + 30);
         const commentLen = readU16LE(cdBuf, p + 32);
-        const localHeaderOffset = readU32LE(cdBuf, p + 42);
+        let localHeaderOffset = readU32LE(cdBuf, p + 42);
+        const extra = p + 46 + nameLen;
+        for (let j = extra; j + 4 <= extra + extraLen; j += 4 + readU16LE(cdBuf, j + 2)) {
+            if (readU16LE(cdBuf, j) !== 1) continue;
+            // ZIP64 stores only fields whose 32-bit counterparts are full.
+            let cursor = j + 4;
+            if (uncompSize === 0xffffffff) { uncompSize = readZip64(cdBuf, cursor); cursor += 8; }
+            if (compSize === 0xffffffff) { compSize = readZip64(cdBuf, cursor); cursor += 8; }
+            if (localHeaderOffset === 0xffffffff) localHeaderOffset = readZip64(cdBuf, cursor);
+            break;
+        }
         let name = '';
         for (let c = 0; c < nameLen; c++) name += String.fromCharCode(cdBuf[p + 46 + c]);
         try { name = decodeURIComponent(escape(name)); } catch {}
@@ -141,6 +145,12 @@ async function readZipCentralDirectory(file) {
         p += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
+}
+
+function readZip64(bytes, offset) {
+    const value = readU32LE(bytes, offset) + readU32LE(bytes, offset + 4) * 4294967296;
+    if (!Number.isSafeInteger(value)) throw new Error('Unsupported ZIP64 size');
+    return value;
 }
 
 async function readZipEntry(file, entry) {
@@ -163,41 +173,36 @@ async function readZipEntry(file, entry) {
 
 // ========== Live Terminal Logging ==========
 function openTerminalModal() {
-    if (typeof terminalModal !== 'undefined' && terminalModal) {
-        terminalModal.classList.remove('hidden');
-        document.body.style.overflow = 'hidden';
-        if (typeof terminalBody !== 'undefined' && terminalBody) terminalBody.innerHTML = '';
-    }
+    terminalBody.replaceChildren();
+    terminalStatus.className = '';
+    terminalStatus.textContent = 'Reading your ZIP…';
+    terminalModal.showModal();
 }
 function appendTerminalLine(type, text) {
-    if (typeof terminalBody === 'undefined' || !terminalBody) return;
     const line = document.createElement('div');
-    const colors = { ok:'text-teal-400', warn:'text-amber-400', error:'text-red-400', info:'text-slate-400' };
-    line.className = `text-xs ${colors[type] || 'text-slate-300'} font-mono leading-relaxed`;
+    line.className = type;
     line.textContent = text;
     terminalBody.appendChild(line);
     terminalBody.scrollTop = terminalBody.scrollHeight;
 }
 function setTerminalStatus(isSuccess) {
-    if (typeof terminalStatus === 'undefined' || !terminalStatus) return;
-    if (isSuccess) {
-        terminalStatus.innerHTML = '<i class="fa-solid fa-circle-check text-teal-400"></i> <span class="text-teal-300">All checks completed</span>';
-    } else {
-        terminalStatus.innerHTML = '<i class="fa-solid fa-circle-xmark text-red-400"></i> <span class="text-red-300">An error occurred during checks</span>';
-    }
+    terminalStatus.textContent = isSuccess ? 'Analysis complete' : 'Could not finish the analysis';
+    terminalStatus.className = isSuccess ? 'ok' : 'error';
 }
 
 // ========== Main ZIP Processing ==========
-async function handleZipFile(file) {    if (isProcessingZip) {
-        appendTerminalLine('warn', `> New ZIP rejected  previous file is still processing. Please wait.`);
-        showFileStatus('Previous file still processing  please wait', true);
-        return;
-    }
-    isProcessingZip = true;
+async function handleZipFile(file) {
+    if (isProcessingZip) return;
+    beginAnalysis();
     try {
         await handleZipFileInner(file);
+    } catch (err) {
+        clearResults();
+        showFileStatus('Could not finish the analysis. Check your JSON export.', true);
+        appendTerminalLine('error', err.message);
+        setTerminalStatus(false);
     } finally {
-        isProcessingZip = false;
+        finishAnalysis();
     }
 }
 
@@ -210,18 +215,7 @@ async function handleZipFileInner(file) {
     openTerminalModal();
     showFileStatus(`Scanning ZIP: ${file.name}...`);
 
-    extraMetadata = { devices: {}, locations: {}, ips: {}, signupDate: null };
-    rawTimestamps = [];
-    activeDayTimestamps = [];
-    rawTimestampSources = {};
-    loginLogoutPairs = [];
-    activityRecords = [];
-
-    // Reset state for account owner detection  guess from filename.
-    ownerName = null;
     knownUserGuess = guessOwnerFromFilename(file.name) || null;
-    _senderStats.clear();
-    _threadParticipants.clear();
 
     appendTerminalLine('info', `> Scanning ZIP: ${file.name} (${(file.size/1024/1024).toFixed(1)} MB)`);
     if (knownUserGuess) appendTerminalLine('info', `> Account guess (from filename): ${knownUserGuess}`);
@@ -238,34 +232,25 @@ async function handleZipFileInner(file) {
     }
     
     // Message parsing is 2 PHASES:
-    // (A) First all message_N.json files are read  SENDER STATS collected only
-    //     (no events emitted). This finalizes ownerName.
-    // (B) Then all sources are processed. Text from _inboxCache is reused for
-    //     messages (no double ZIP disk I/O).
-    const _inboxCache = new Map();   // entry.name → jsonText (messages source only)
+    // Learn the owner before filtering. Keep only timestamps and sender information.
+    const inboxEvents = new Map();
     const messagesSrc = DATA_SOURCES.find(s => s.key === 'messages');
     if (messagesSrc) {
         const mEntries = entries.filter(e => messagesSrc.fileMatch.test(e.name));
         for (const entry of mEntries) {
             try {
                 const jsonText = await readZipEntry(file, entry);
-                _inboxCache.set(entry.name, jsonText);
-                // Statistics only: parse, collect sender/participants
-                try {
-                    const data = JSON.parse(jsonText);
-                    if (Array.isArray(data.participants)) _learnThreadParticipants(entry.name, data.participants);
-                    const msgs = Array.isArray(data.messages) ? data.messages : null;
-                    if (msgs) {
-                        for (const m of msgs) {
-                            if (m && typeof m.sender_name === 'string') _learnSender(m.sender_name);
-                        }
-                    }
-                } catch (_) { /* parse error: processSourceFile retries later */ }
+                const events = extractTimestampsFromJson(jsonText, 'messages');
+                inboxEvents.set(entry.name, events);
+                for (const ev of events) {
+                    if (ev.meta.isMe && ev.meta.sender) ownerName = ev.meta.sender;
+                    if (ev.meta.isMe !== false) _learnSender(ev.meta.sender);
+                }
             } catch (_) { /* file unreadable: retried later */ }
         }
         _decideOwnerFromStats();
-        if (ownerName) appendTerminalLine('info', `> Account owner detected: ${ownerName} (only messages sent by them will count)`);
-        else appendTerminalLine('warn', `> Account owner could not be detected  all messages will count`);
+        if (ownerName) appendTerminalLine('info', `> Assumed sender for unmarked messages: ${ownerName}`);
+        else if (mEntries.length) appendTerminalLine('warn', '> Messages with no sender match will not add time.');
     }
 
     for (const src of DATA_SOURCES) {
@@ -274,17 +259,19 @@ async function handleZipFileInner(file) {
             let totalTsForSource = 0, errorsForSource = 0;
             for (const entry of matched) {
                 try {
-                    const jsonText = _inboxCache.get(entry.name) || await readZipEntry(file, entry);
-                    const result = processSourceFile(src, jsonText);
+                    const cached = inboxEvents.get(entry.name);
+                    const result = processSourceFile(src, cached ? null : await readZipEntry(file, entry), cached);
+                    inboxEvents.delete(entry.name);
                     totalTsForSource += result.tsCount;
                     if (result.error) errorsForSource++;
                 } catch (e) { errorsForSource++; }
             }
+            if (errorsForSource) appendTerminalLine('warn', `> ${src.label}: could not read ${errorsForSource} of ${matched.length} files`);
+            if (errorsForSource === matched.length) continue;
             if (src.kind === 'metadata') {
                 appendTerminalLine('ok', `  [\u2713] ${src.label}: processed`);
             } else if (totalTsForSource > 0) {
                 appendTerminalLine('ok', `  [\u2713] ${src.label}: ${totalTsForSource} events (${matched.length} files)`);
-                if (errorsForSource > 0) appendTerminalLine('info', `     \u2937 ${errorsForSource}/${matched.length} files had no timestamps`);
             } else {
                 appendTerminalLine('warn', `  [!] ${src.label}: ${matched.length} files found but no timestamps`);
             }
@@ -292,23 +279,11 @@ async function handleZipFileInner(file) {
             appendTerminalLine(src.required ? 'warn' : 'info', `  [${src.required ? '!' : 'i'}] ${src.label} ${src.required ? 'MISSING (required)' : 'not present (optional)'}`);
         }
     }
-    _inboxCache.clear(); // free up large strings (669K+ lines)
-
-    // Report incoming message count via config for visibility
-    if (rawTimestampSources._msgs_in) {
-        appendTerminalLine('info', `> Incoming messages (excluded from time, only active days): ${rawTimestampSources._msgs_in}`);
-    }
+    if (receivedCount) appendTerminalLine('info', `> ${receivedCount} other messages counted for active days only.`);
 
     appendTerminalLine('info', `> ─────────────────────────────`);
     appendTerminalLine('info', `> Total ${rawTimestamps.length} events merged.`);
     appendTerminalLine('info', `> Source distribution: ${Object.entries(rawTimestampSources).filter(([k]) => !k.startsWith('_')).map(([k,v]) => `${k}:${v}`).join(', ') || 'none'}${activeDayTimestamps.length > 0 ? ` | active-days:${activeDayTimestamps.length}` : ''}`);
-    
-    if (rawTimestamps.length < 2) {
-        appendTerminalLine('error', '> ERROR: At least 2 timestamps are required. Processing halted.');
-        setTerminalStatus(false);
-        showFileStatus("Insufficient data", true);
-        return;
-    }
     
     rawTimestamps.sort((a, b) => a.date - b.date);
     
@@ -326,95 +301,56 @@ async function handleZipFileInner(file) {
         appendTerminalLine('info', `> Dedup: ${beforeDedup - rawTimestamps.length} events collapsed (${beforeDedup} → ${rawTimestamps.length})`);
     }
     
-    // Fill raw activity records: ms epoch list for the hourly chart (time-counting events only)
-    activityRecords = rawTimestamps.map(t => t.date.getTime());
+    if (rawTimestamps.length < 2) {
+        const message = 'Need at least two distinct events. Choose a JSON export with more activity.';
+        appendTerminalLine('error', message);
+        setTerminalStatus(false);
+        showFileStatus(message, true);
+        return;
+    }
     
     // Recalculate source counters AFTER dedup based on the real state
     rawTimestampSources = {};
     for (const t of rawTimestamps) {
         rawTimestampSources[t.source] = (rawTimestampSources[t.source] || 0) + 1;
     }
-    const activeDaySourceCount = {};
-    // activeDayTimestamps is not an object but a Date list  its source is carried over
-    rawTimestampSources._activeDays = activeDayTimestamps.length;
-    
-    // Login Logout matching
-    const logins  = rawTimestamps.filter(t => t.source === 'login').map(t => t.date);
-    const logouts = rawTimestamps.filter(t => t.source === 'logout').map(t => t.date);
-    if (logouts.length > 0) {
-        const sLogins = logins.slice().sort((a,b)=>a-b), sLogouts = logouts.slice().sort((a,b)=>a-b);
-        let lIdx = 0;
-        sLogins.forEach((login, idx) => {
-            while (lIdx < sLogouts.length && sLogouts[lIdx].getTime() < login.getTime()) lIdx++;
-            if (lIdx < sLogouts.length) {
-                const candidate = sLogouts[lIdx];
-                const nextLogin = (idx + 1 < sLogins.length) ? sLogins[idx + 1] : null;
-                if (!nextLogin || candidate.getTime() < nextLogin.getTime()) {
-                    loginLogoutPairs.push({ login, logout: candidate }); lIdx++;
-                } else { loginLogoutPairs.push({ login, logout: null }); }
-            } else { loginLogoutPairs.push({ login, logout: null }); }
-        });
-        appendTerminalLine('info', `> Login↔Logout: ${logins.length} logins, ${logouts.length} logouts, ${loginLogoutPairs.filter(p=>p.logout).length} pairs found.`);
-    }
     
     const missingRequired = DATA_SOURCES.filter(s => s.required && !rawTimestampSources[s.key]);
     if (missingRequired.length > 0) appendTerminalLine('warn', `> MISSING required source: ${missingRequired.map(s=>s.label).join(',')}`);
     appendTerminalLine('ok', `> CHECK COMPLETE. ${rawTimestamps.length} events ready.`);
+    recalculateAndRender();
+    showFileStatus(`${rawTimestamps.length.toLocaleString('en-US')} events processed`);
     setTerminalStatus(true);
-    
-    setTimeout(() => {
-        console.log('[DEBUG handleZipFile setTimeout fired] rawTimestamps.len =', rawTimestamps.length, 'typeof recalculateAndRender =', typeof recalculateAndRender, 'typeof resultsSection =', typeof resultsSection);
-        showFileStatus(`${rawTimestamps.length} events processed (${Object.keys(rawTimestampSources).length} sources)`);
-if (typeof resultsSection !== 'undefined' && resultsSection) resultsSection.classList.remove('hidden');
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-            if (typeof recalculateAndRender === 'function') {
-                try {
-                    recalculateAndRender();
-                } catch (err) {
-                    console.error('[DEBUG] recalculateAndRender CRASHED:', err);
-                    appendTerminalLine('error', `> ERROR: Calculation crashed (KPIs could not be written): ${err.message}`);
-                    showFileStatus(`Calculation error: ${err.message}`, true);
-                }
-            } else {
-                // app.js not loaded/parse failed → recalculateAndRender never defined.
-                console.error('[DEBUG] recalculateAndRender UNDEFINED  app.js failed to load / parse error');
-                appendTerminalLine('error', '> ERROR: app.js failed to load (recalculateAndRender undefined). Check browser Console (F12).');
-                showFileStatus('app.js failed to load  refresh page (Ctrl+R)', true);
-            }
-            if (typeof resultsSection !== 'undefined' && resultsSection) resultsSection.scrollIntoView({ behavior: 'smooth' });
-        }));
-    }, 400);
 }
 
 // ========== Source File Processing ==========
-function processSourceFile(src, jsonText) {
+function processSourceFile(src, jsonText, cached) {
     try {
         if (src.kind === 'metadata' && src.key === 'profile') { extractMetadataFromProfileActivity(jsonText); return { tsCount: 0, error: false }; }
         else if (src.kind === 'metadata' && src.key === 'signup') { extractSignupDate(jsonText); return { tsCount: 0, error: false }; }
         else {
-            const events = extractTimestampsFromJson(jsonText, src.key);
+            const events = cached || extractTimestampsFromJson(jsonText, src.key);
             // Extract device + IP/network distribution from login_activity.json.
             if (src.key === 'login') extractMetadataFromLoginActivity(jsonText);
             // Sent/received separation (only on sentOnly sources, eg. messages)
             let outEvents = events, inEvents = [];
-            if (src.sentOnly && ownerName) {
+            if (src.sentOnly) {
                 outEvents = [];
                 inEvents = [];
                 for (const ev of events) {
-                    if (ev.meta && ev.meta.sender === ownerName) outEvents.push(ev);
+                    if (ev.meta.isMe ?? (ownerName && ev.meta.sender === ownerName)) outEvents.push(ev);
                     else inEvents.push(ev);
                 }
-                rawTimestampSources._msgs_in = (rawTimestampSources._msgs_in || 0) + inEvents.length;
+                receivedCount += inEvents.length;
             }
             rawTimestampSources[src.key] = (rawTimestampSources[src.key] || 0) + outEvents.length;
-            if (inEvents.length) rawTimestampSources._msgs_in_label = rawTimestampSources._msgs_in; // visibility in reports
             if (src.kind === 'active-days-only') {
                 for (const ev of events) activeDayTimestamps.push(ev.date);
             } else {
                 for (const ev of outEvents) rawTimestamps.push(ev);
                 for (const ev of inEvents)  activeDayTimestamps.push(ev.date);
             }
-            return { tsCount: outEvents.length, error: outEvents.length === 0 };
+            return { tsCount: outEvents.length, error: false };
         }
     } catch (e) { return { tsCount: 0, error: true }; }
 }
@@ -458,7 +394,11 @@ function extractTimestampsFromJson(jsonString, sourceKey) {
             if (d && !isNaN(d.getTime()) && d.getFullYear() >= 2010 && d.getFullYear() <= new Date().getFullYear() + 1) {
                 // Preserve sender_name as meta  used in the next step (processSourceFile)
                 // for the sent/received split. Not required on other sources.
-                events.push({ date: d, source: sourceKey, meta: { sender: e.sender_name, isMe: e.is_me === true } });
+                const event = { date: d, source: sourceKey };
+                if (sourceKey === 'messages') {
+                    event.meta = { sender: e.sender_name, isMe: typeof e.is_me === 'boolean' ? e.is_me : null };
+                }
+                events.push(event);
             }
         }
     }
@@ -513,10 +453,6 @@ function extractMetadataFromProfileActivity(jsonString) {
     for (const e of items) {
         if (!e || !e.label_values) continue;
         for (const lv of e.label_values) {
-            if (lv.label === 'App' && lv.value) {
-                const cat = categorizeDevice(lv.value);
-                extraMetadata.devices[cat] = (extraMetadata.devices[cat] || 0) + 1;
-            }
             if (lv.dict && Array.isArray(lv.dict)) {
                 for (const d of lv.dict) {
                     if (d.label === 'Location' && d.value) {
@@ -528,20 +464,9 @@ function extractMetadataFromProfileActivity(jsonString) {
     }
 }
 
-// Extract device + IP/network distribution from login_activity.json
-function normalizeIpKey(ip) {
-    ip = String(ip || '').trim();
-    if (!ip) return '';
-    if (ip.includes(':')) {
-        const parts = ip.toLowerCase().split(':');
-        return parts.slice(0, 4).join(':') + '::/64';
-    }
-    return ip; // IPv4: full address
-}
-
 function extractMetadataFromLoginActivity(jsonString) {
     const data = JSON.parse(jsonString);
-    const arr = data.account_history_login_history || [];
+    const arr = Array.isArray(data) ? data : data.account_history_login_history || [];
     for (const e of arr) {
         if (!e || !e.string_map_data) continue;
         const sm = e.string_map_data;
@@ -550,9 +475,8 @@ function extractMetadataFromLoginActivity(jsonString) {
             const cat = categorizeDevice(ua);   // single call  old version called it twice
             extraMetadata.devices[cat] = (extraMetadata.devices[cat] || 0) + 1;
         }
-        // Raw IP is collected; geographic resolution (city: Istanbul, Berlin...) is done in app.js
         const ip = String((sm['IP Address'] && sm['IP Address'].value) || '').trim();
-        if (ip) {
+        if (validAddress(ip)) {
             extraMetadata.ips[ip] = (extraMetadata.ips[ip] || 0) + 1;
         }
     }
@@ -575,16 +499,16 @@ function categorizeDevice(rawDevice) {
     if (d.includes('iphone') || d === 'ios') return 'iOS';
     if (d.includes('android')) return 'Android';
     if (d === 'web' || d.includes('mac')) return 'Web/Mac';
-    return rawDevice;
+    return 'Other';
 }
 
 function showFileStatus(text, isError = false) {
-    if (typeof fileStatus === 'undefined' || !fileStatus) return;
-    fileStatus.classList.remove('hidden');
-    if (typeof fileStatusText !== 'undefined') fileStatusText.textContent = text;
-    if (isError) {
-        fileStatus.className = "mt-4 px-3 py-1.5 bg-red-950/40 border border-red-800 rounded-md text-xs text-red-300 flex items-center gap-2";
-    } else {
-        fileStatus.className = "mt-4 px-3 py-1.5 bg-slate-900/60 border border-slate-700 rounded-md text-xs text-slate-200 flex items-center gap-2";
-    }
+    fileStatusText.textContent = text;
+    fileStatusText.className = isError ? 'error' : 'ok';
+}
+
+function validAddress(ip) {
+    if (!ip.includes(':')) return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) && ip.split('.').every(n => +n < 256);
+    if (!/^[0-9a-f:.]+$/i.test(ip)) return false;
+    try { new URL(`https://[${ip}]/`); return true; } catch { return false; }
 }

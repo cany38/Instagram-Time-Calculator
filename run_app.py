@@ -63,7 +63,7 @@ def run():
 
     for p in FALLBACK_PORTS:
         try:
-            with socketserver.TCPServer(("", p), Handler) as httpd:
+            with socketserver.TCPServer(("127.0.0.1", p), Handler) as httpd:
                 url = f"http://localhost:{p}"
 
                 # Print a friendly banner so the user knows it worked.

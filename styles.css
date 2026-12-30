@@ -1,65 +1,106 @@
-/* ============================================================================
-   styles.css
-   Pure-black theme overrides for the Instagram Usage Time Analyzer.
-   Loaded after Tailwind CSS CDN in index.html.
-   ============================================================================ */
-
-/* --------------------------------------------------------------------------
-   Pure Black Theme
-   Overrides Tailwind's default background and text color to a true black
-   background with slate-100 foreground for maximum contrast.
-   -------------------------------------------------------------------------- */
-body {
-    background-color: #000000;
-    color: #f1f5f9;
+:root {
+    color-scheme: dark;
+    --page: #080a0d;
+    --panel: #111419;
+    --line: #293039;
+    --ink: #f3f6fa;
+    --muted: #acb6c5;
+    --accent: #54dfb1;
+    font: 15px/1.55 'Segoe UI', system-ui, sans-serif;
+    background: var(--page);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
 }
-
-/* --------------------------------------------------------------------------
-   Custom Scrollbar
-   Thin, dark-styled scrollbars that blend with the pure-black theme.
-   WebKit-only (Chrome, Edge, Safari); Firefox falls back to its default.
-   -------------------------------------------------------------------------- */
-::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body, h1, h2, h3, p { margin: 0; }
+.wrap { width: min(1190px, 93%); margin: auto; }
+.row, .actions, .brand, .local { display: flex; align-items: center; gap: 12px; }
+.row { justify-content: space-between; flex-wrap: wrap; }
+.actions { flex-wrap: wrap; gap: 8px; }
+header { border-bottom: 1px solid var(--line); padding: 18px 0; }
+.brand { font-size: 18px; font-weight: 700; letter-spacing: -.4px; }
+.mark { width: 32px; height: 32px; border: 3px solid var(--accent); border-radius: 50%; position: relative; }
+.mark::after { content: ''; position: absolute; top: 4px; left: 12px; width: 7px; height: 9px; border-left: 2px solid; border-bottom: 2px solid; transform: skewY(25deg); }
+.local, .ok, #kpi-active-days, a, .link { color: var(--accent); }
+.local { gap: 7px; font-size: 13px; }
+.local::before { content: ''; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
+.intro { margin: clamp(32px, 5vw, 64px) 0 28px; }
+h1 { font-size: clamp(29px, 4vw, 46px); letter-spacing: -.045em; line-height: 1.15; margin-bottom: 12px; }
+h2 { font-size: 19px; letter-spacing: -.025em; line-height: 1.3; }
+h3, th { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+p, footer, label { color: var(--muted); }
+p { margin-top: 6px; }
+p:empty { display: none; }
+strong { color: var(--ink); }
+.start, #device-location-section { display: grid; gap: 20px; grid-template-columns: 1.8fr 1fr; }
+.panel, #stats { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.panel { padding: clamp(18px, 2.3vw, 30px); }
+.panel p { font-size: 14px; }
+#drop-zone { display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: center; border: 2px dashed #414d5c; cursor: pointer; min-height: 290px; transition: background .15s, border-color .15s; }
+#drop-zone:hover, #drop-zone.drag { background: #131d20; border-color: var(--accent); }
+#drop-zone svg { color: var(--accent); margin-bottom: 16px; }
+#drop-zone .actions { margin-top: 22px; justify-content: center; }
+#file-status-text { overflow-wrap: anywhere; max-width: 100%; margin-top: 14px; }
+.logic { display: flex; align-items: flex-start; flex-direction: column; justify-content: center; gap: 12px; }
+button, input { font: inherit; cursor: pointer; accent-color: var(--accent); }
+button { color: var(--ink); font-size: 14px; font-weight: 600; min-height: 42px; min-width: 42px; background: #20262e; padding: 8px 15px; border-radius: 8px; border: 1px solid #38414f; transition: background .14s, transform .14s, color .14s; }
+button:hover { background: #303d4a; }
+button:not(:disabled):active { transform: scale(.975); }
+button:disabled { opacity: .5; cursor: progress; }
+:focus-visible { outline: 3px solid #98ceff; outline-offset: 3px; }
+.primary { background: var(--ink); border-color: transparent; color: var(--page); }
+.primary:hover { background: #d1faed; }
+.link { padding: 0; border: 0; background: transparent; text-align: left; }
+.link:hover, a:hover { color: #a0ffde; text-decoration: underline; background: transparent; }
+#results-section { margin-top: 40px; scroll-margin-top: 16px; display: grid; gap: 22px; }
+.report-bar h2 { font-size: 24px; }
+label { display: flex; align-items: center; gap: 6px; min-height: 42px; font-size: 14px; cursor: pointer; }
+input[type=checkbox] { width: 17px; height: 17px; }
+#stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr)); }
+#stats > div { padding: 22px; overflow-wrap: anywhere; font-size: 14px; }
+#stats b { font-size: 30px; letter-spacing: -.04em; }
+#stats h3 { margin-bottom: 9px; }
+#stats p { font-size: 13px; margin-top: 3px; }
+#stats strong { font-size: 21px; }
+.scroll { overflow-x: auto; scrollbar-color: #475965 transparent; scrollbar-width: thin; }
+table { width: 100%; border-collapse: collapse; margin-top: 16px; text-align: right; font-size: 14px; white-space: nowrap; }
+td, th { padding: 13px 12px; border-bottom: 1px solid var(--line); }
+td:first-child, th:first-child { text-align: left; padding-left: 0; }
+tbody tr:hover { background: #1b2229; }
+#device-location-section { grid-template-columns: repeat(auto-fit,minmax(min(460px,100%),1fr)); }
+#networks .scroll { max-height: 300px; }
+#deviceChart { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin-top: 28px; }
+.ring { width: 148px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; margin-inline: auto; }
+.ring::after { content: ''; width: 68%; aspect-ratio: 1; border-radius: 50%; background: var(--panel); }
+.legend { flex: 1 1 192px; font-size: 14px; }
+.legend div { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.legend i { width: 10px; height: 10px; flex-shrink: 0; border-radius: 2px; }
+#monthlyChart svg, #hourlyChart svg { display: block; font: 12px 'Segoe UI', sans-serif; }
+#hourlyChart svg { max-width: 100%; }
+#hourly-range-selector { gap: 5px; }
+#hourly-range-selector button { font-size: 13px; padding-inline: 11px; }
+button[aria-pressed=true] { background: #18392f; color: var(--accent); border-color: #347461; }
+.datum { cursor: crosshair; }
+.datum:hover, .datum:focus { fill: #a5e5ff; }
+#chart-tip { position: fixed; pointer-events: none; background: #e9f4ff; color: #131722; font-weight: 600; font-size: 13px; border-radius: 6px; padding: 6px 10px; z-index: 2; }
+footer.wrap { font-size: 13px; padding: 32px 0; }
+dialog { width: min(610px, 94%); padding: clamp(16px,3vw,28px); border-radius: 14px; border: 1px solid #404a56; background: var(--panel); color: var(--ink); max-height: 88dvh; }
+dialog::backdrop { background: #000b; }
+dialog[open] { animation: reveal .15s ease-out; }
+@keyframes reveal { from { opacity: 0; transform: translateY(6px); } }
+li { margin-bottom: 14px; }
+ol { padding-left: 22px; }
+#terminal-body { background: var(--page); color: var(--muted); padding: 16px; overflow: auto; max-height: 52dvh; margin: 16px 0; border-radius: 8px; font: 13px/1.7 Consolas, monospace; overflow-wrap: anywhere; }
+.error { color: #ff9b9b; }
+.warn { color: #f9c57a; }
+@media (max-width: 800px) { .start { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+    .brand { font-size: 16px; gap: 6px; }
+    .local { font-size: 12px; }
+    #stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    #stats > div { padding: 14px; }
+    #stats b { font-size: 24px; }
+    #stats p { font-size: 12px; }
 }
-
-::-webkit-scrollbar-track {
-    background: #000000;
-}
-
-::-webkit-scrollbar-thumb {
-    background: #1e2433;
-    border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-    background: #334155;
-}
-
-/* --------------------------------------------------------------------------
-   Range Slider Accent Styling
-   Custom thumb for any <input type="range"> used in settings. The default
-   browser thumb does not match the dark palette, so we replace it with a
-   slate-colored square with a subtle glow.
-   -------------------------------------------------------------------------- */
-input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 4px;
-    background: #94a3b8;
-    cursor: pointer;
-    box-shadow: 0 0 8px rgba(148, 163, 184, 0.3);
-}
-
-input[type="range"]::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
-    border-radius: 4px;
-    background: #94a3b8;
-    cursor: pointer;
-    border: none;
-    box-shadow: 0 0 8px rgba(148, 163, 184, 0.3);
-}
+@media (prefers-reduced-motion: reduce) { button, dialog[open], #drop-zone { transition: none; animation: none; } }

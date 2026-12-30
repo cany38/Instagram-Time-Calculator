@@ -25,3 +25,13 @@ instagram-*/
 .backup/
 *.log
 *.tmp
+
+# Large sample data (10MB+ freezes GitHub UI, use sample-data.js instead)
+sample-data.json
+
+# Local exports and generated builds
+*.zip
+*.json
+/dist/
+/AGENTS.md
+/tests/__pycache__/
