@@ -68,6 +68,12 @@ td:first-child, th:first-child { text-align: left; padding-left: 0; }
 tbody tr:hover { background: #1b2229; }
 #device-location-section { grid-template-columns: repeat(auto-fit,minmax(min(460px,100%),1fr)); }
 #networks .scroll { max-height: 300px; }
+#networks :is(th, td) { padding-inline: 7px; }
+#networks :is(th, td):first-child { padding-left: 0; min-width: 108px; text-align: left; }
+#networks :is(th, td):nth-child(2) { min-width: 110px; text-align: left; }
+#networks :is(th, td):last-child { padding-right: 0; }
+#networks td:nth-child(-n+2), #profile-locations { white-space: normal; overflow-wrap: anywhere; }
+#networks td:has(button) { padding-block: 3px; }
 #deviceChart { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin-top: 28px; }
 .ring { width: 148px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; margin-inline: auto; }
 .ring::after { content: ''; width: 68%; aspect-ratio: 1; border-radius: 50%; background: var(--panel); }

@@ -18,12 +18,11 @@ let activeDayTimestamps = [];
 let rawTimestampSources = {};
 let receivedCount = 0;
 
-let extraMetadata = {
-    devices: {},
-    locations: {},   // city label
-    ips: {},         // raw IP
-    signupDate: null
-};
+function emptyMetadata() {
+    return { devices: {}, ips: {}, locations: Object.create(null), loginLocations: new Map(), signupDate: null };
+}
+
+let extraMetadata = emptyMetadata();
 
 // Account owner detection: the "most frequent sender" is picked by sender_name count.
 let ownerName = null;          // resolved account owner display name
@@ -464,20 +463,62 @@ function extractMetadataFromProfileActivity(jsonString) {
     }
 }
 
+function locationLabel(...parts) {
+    const names = parts.filter(value => typeof value === 'string')
+        .map(value => value.replace(/\s+/g, ' ').trim())
+        .filter(value => value && !/^(unknown|null|none|n\/a|-)$/i.test(value));
+    return [...new Set(names)].join(', ');
+}
+
+function addLoginLocation(ip, name) {
+    if (!name) return;
+    const locations = extraMetadata.loginLocations;
+    if (!locations.has(ip)) locations.set(ip, new Set());
+    locations.get(ip).add(name);
+}
+
+function readLoginFields(entry) {
+    const fields = Object.create(null);
+    function collect(key, field) {
+        if (typeof key !== 'string') return;
+        const label = key.toLowerCase().replace(/[\s_-]/g, '');
+        const value = field?.value ?? field;
+        if (typeof value === 'string') fields[label] = value.trim();
+        if (label === 'location' && value && typeof value === 'object') {
+            for (const part of ['city', 'region', 'country']) {
+                if (typeof value[part] === 'string') fields[part] = value[part];
+            }
+        }
+    }
+    for (const [key, field] of Object.entries(entry.string_map_data || entry)) collect(key, field);
+    if (Array.isArray(entry.label_values)) {
+        for (const field of entry.label_values) {
+            collect(field?.label, field);
+            if (Array.isArray(field?.dict)) {
+                for (const item of field.dict) collect(item?.label, item);
+            }
+        }
+    }
+    return fields;
+}
+
 function extractMetadataFromLoginActivity(jsonString) {
     const data = JSON.parse(jsonString);
     const arr = Array.isArray(data) ? data : data.account_history_login_history || [];
     for (const e of arr) {
-        if (!e || !e.string_map_data) continue;
-        const sm = e.string_map_data;
-        const ua = (sm['User Agent'] && sm['User Agent'].value) || '';
-        if (ua) {
-            const cat = categorizeDevice(ua);   // single call  old version called it twice
+        if (!e || typeof e !== 'object') continue;
+        const fields = readLoginFields(e);
+        if (fields.useragent) {
+            const cat = categorizeDevice(fields.useragent);
             extraMetadata.devices[cat] = (extraMetadata.devices[cat] || 0) + 1;
         }
-        const ip = String((sm['IP Address'] && sm['IP Address'].value) || '').trim();
+        const ip = fields.ipaddress || fields.ip || '';
+        const name = locationLabel(fields.location) || locationLabel(fields.city, fields.region || fields.state, fields.country);
         if (validAddress(ip)) {
             extraMetadata.ips[ip] = (extraMetadata.ips[ip] || 0) + 1;
+            addLoginLocation(ip, name);
+        } else if (name) {
+            extraMetadata.locations[name] = (extraMetadata.locations[name] || 0) + 1;
         }
     }
 }

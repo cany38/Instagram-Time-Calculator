@@ -45,7 +45,7 @@
             <div class="row report-bar">
                 <h2 id="results-title">Your activity</h2>
                 <div class="actions">
-                    <label id="ip-option" hidden><input type="checkbox" id="include-ips" checked> Include IPs in report</label>
+                    <label id="ip-option" hidden><input type="checkbox" id="include-ips" checked> Include IPs and locations in report</label>
                     <button id="export-md-btn" hidden>Download Markdown</button>
                 </div>
             </div>
@@ -86,9 +86,9 @@
                 </section>
                 <section class="panel" id="networks" hidden>
                     <h2>Login locations</h2><p id="profile-locations"></p>
-                    <p id="geo-status">Select an address to check its approximate location on IPinfo. That sends the selected IP to IPinfo.</p>
+                    <p id="geo-status"></p>
                     <div class="scroll"><table>
-                        <thead><tr><th>IP address</th><th>Logins</th><th>Share</th><th>Est. hours</th></tr></thead>
+                        <thead><tr><th>Location</th><th>IP address</th><th>Logins</th><th>Share</th><th>Est. hours</th></tr></thead>
                         <tbody id="location-table"></tbody>
                     </table></div>
                 </section>

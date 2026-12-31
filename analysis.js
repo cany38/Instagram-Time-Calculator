@@ -84,6 +84,13 @@ function yearRows(stats) {
     ]);
 }
 
+function networkRows(seconds) {
+    return shares(extraMetadata.ips, seconds).map(([ip, ...counts]) => {
+        const names = extraMetadata.loginLocations.get(ip);
+        return [ip, names ? [...names].join(' / ') : '', ...counts];
+    });
+}
+
 function buildMarkdownReport(stats, includeIps) {
     const lines = ['# Instagram usage estimate', ''];
     function table(title, columns, rows) {
@@ -117,7 +124,12 @@ function buildMarkdownReport(stats, includeIps) {
     lines.push(`Other messages counted for active days only: ${receivedCount}.`,
         `Story views counted for active days only: ${activeDayTimestamps.length - receivedCount}.`, '');
     table('Devices', ['Device', 'Logins', 'Share', 'Estimated hours'], shares(extraMetadata.devices, stats.seconds));
-    if (includeIps) table('Login networks', ['IP address', 'Logins', 'Share', 'Estimated hours'], shares(extraMetadata.ips, stats.seconds));
+    if (includeIps) {
+        const networks = networkRows(stats.seconds).map(([ip, name, ...counts]) =>
+            [ip, name.replace(/[\\|<>\[\]`*_]/g, '\\$&') || 'Unknown', ...counts]);
+        table('Login networks', ['IP address', 'Location', 'Logins', 'Share', 'Estimated hours'], networks);
+        if (networks.length && sampleMode) lines.push('These are example locations and IP addresses.', '');
+    }
     lines.push('Device and network estimates use each group’s share of recorded logins.');
     return lines.join('\n');
 }

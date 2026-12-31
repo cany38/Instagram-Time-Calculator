@@ -110,6 +110,60 @@ class OfflineTest(unittest.TestCase):
         self.assertNotIn('192.0.2.', self.p.text_content('body'))
         self.assertFalse(self.p.is_visible('#device-location-section'))
 
+    def test_locations_stay_with_their_login_addresses(self):
+        logins = [
+            {'string_map_data': {'Time': {'timestamp': START}, 'IP Address': {'value': '192.0.2.1'},
+                                 'City': {'value': 'Bursa'}, 'Country': {'value': 'Türkiye'}}},
+            {'label_values': [{'label': 'IP Address', 'value': '2001:db8::1'},
+                              {'label': 'Location', 'value': 'Oslo, Norway'},
+                              {'label': 'Time', 'timestamp_value': START + 60}]},
+            {'string_map_data': {'Time': {'timestamp': START + 120}, 'IP Address': {'value': '192.0.2.1'},
+                                 'Location': {'value': 'Izmir, Türkiye'}}},
+            {'string_map_data': {'Time': {'timestamp': START + 180}, 'IP Address': {'value': '192.0.2.2'}}},
+        ]
+        self.load({LOGIN: {'account_history_login_history': logins},
+                   'profile_activity.json': {'label_values': [{'dict': [{'label': 'Location', 'value': 'Dublin'}]}]}})
+        table = self.p.locator('#location-table')
+        self.assertTrue(self.p.locator('#networks').get_by_role('columnheader', name='Location').is_visible())
+        first = table.locator('tr').filter(has_text='192.0.2.1').inner_text()
+        self.assertIn('Bursa, Türkiye', first)
+        self.assertIn('Izmir, Türkiye', first)
+        self.assertIn('50.0%', first)
+        self.assertIn('Oslo, Norway', table.locator('tr').filter(has_text='2001:db8::1').inner_text())
+        self.assertIn('Dublin', self.p.inner_text('#profile-locations'))
+        self.assertNotIn('Dublin', table.inner_text())
+        self.assertEqual(table.get_by_role('button').count(), 1)
+        self.assertIn('Oslo, Norway', self.report())
+        self.p.locator('#include-ips').uncheck()
+        self.assertNotIn('Oslo, Norway', self.report())
+
+    def test_lookup_is_explicit_and_cleared_on_import(self):
+        requests = []
+        def respond(route):
+            requests.append(route.request.url)
+            if len(requests) == 1:
+                route.abort()
+            else:
+                route.fulfill(json={'city': 'Lyon', 'country': 'France'}, headers={'Access-Control-Allow-Origin': '*'})
+        self.p.route('https://get.geojs.io/**', respond)
+        logins = [{'string_map_data': {'Time': {'timestamp': START + i * 60}, 'IP Address': {'value': ip}}}
+                  for i, ip in enumerate(['192.0.2.1', '192.0.2.2'])]
+        self.load({LOGIN: logins})
+        table = self.p.locator('#location-table')
+        self.assertEqual(requests, [])
+        lookup = table.locator('tr').filter(has_text='192.0.2.2').get_by_role('button')
+        self.assertTrue(lookup.is_visible())
+        lookup.click()
+        table.get_by_text('Retry', exact=True).click()
+        table.get_by_text('Lyon, France', exact=True).wait_for()
+        self.assertEqual(requests, ['https://get.geojs.io/v1/ip/geo/192.0.2.2.json'] * 2)
+        self.assertEqual(self.external, ['fetch', 'fetch'])
+        self.external.clear()
+        self.assertIn('Lyon, France', self.report())
+        self.load({LOGIN: logins})
+        self.assertNotIn('Lyon', table.inner_text())
+        self.assertNotIn('Lyon', self.report())
+
     def test_zip64_last_entry(self):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, 'w') as z:
@@ -154,6 +208,9 @@ class OfflineTest(unittest.TestCase):
         self.assertEqual(self.p.inner_text('#kpi-total-entries'), '323,780')
         self.assertTrue(self.p.is_visible('#hourlyChart svg'))
         self.assertTrue(self.p.is_visible('#deviceChart'))
+        self.assertIn('Istanbul, Türkiye', self.p.inner_text('#location-table'))
+        self.assertIn('Istanbul, Türkiye', self.report())
+        self.assertEqual(self.p.locator('#location-table button, #location-table a').count(), 0)
         for w in [320, 360, 768, 1280, 1440]:
             self.p.set_viewport_size({'width': w, 'height': 850})
             self.assertLessEqual(self.p.evaluate('document.documentElement.scrollWidth'), w)

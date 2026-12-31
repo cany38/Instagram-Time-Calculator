@@ -35,7 +35,7 @@ Choose **Load sample data** to try the charts before you request your own export
 
 The activity log shows which files the app could read. Close it to see your results. You can save the tables with **Download Markdown**.
 
-**Before you share a report**, clear **Include IPs in report** if you'd rather keep your login addresses private. The box starts checked when the export contains IPs.
+**Before you share a report**, clear **Include IPs and locations in report** to leave out your login addresses and locations. The box starts checked when the export contains IPs.
 
 ## What counts as a session?
 
@@ -69,7 +69,11 @@ A session that crosses New Year's Eve counts once in the year it started. Each y
 
 The app divides your estimated hours by each device's share of logins. If you rarely sign out on your phone, that can understate how much you use it. The same rule applies to login IPs.
 
-Your ZIP stays on your computer. Selecting an IP opens IPinfo in your browser and sends that address to the site. The location can be your provider's network or a VPN exit point. The sample uses example addresses with lookup disabled.
+The **Location** column shows the city and country recorded with each login, when available. The app lists places without a matching IP separately. The sample uses fictional login records and never contacts a location service.
+
+If a location is missing, select **Look up** to send that IP to GeoJS. The result appears in the table and your next report. Clicking the IP itself opens it on IPinfo. Both actions need an internet connection. Your ZIP stays on your computer.
+
+IP lookups can show your provider's network or a VPN exit point. They can't tell you exactly where a phone was when it logged in.
 
 ![Sample device and network breakdown](sample_screenshots/device%20and%20location%20example.png)
 
