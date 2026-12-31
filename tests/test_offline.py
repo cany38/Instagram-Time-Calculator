@@ -10,7 +10,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
-ROOT = Path(os.environ.get('INSTATIME_APP_DIR', Path(__file__).resolve().parents[1]))
+ROOT = Path(os.environ.get('INSTATIME_APP_DIR', Path(__file__).resolve().parents[1] / 'app'))
 LIKES = 'your_instagram_activity/likes/liked_posts.json'
 LOGIN = 'security_and_login_information/login_activity.json'
 INBOX = 'your_instagram_activity/messages/inbox/demo/message_1.json'

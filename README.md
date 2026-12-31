@@ -1,4 +1,4 @@
-# <img src="logo.png" width="48" height="48" align="center" alt=""> Instagram Time Calculator
+# <img src="app/logo.png" width="36" height="36" align="absmiddle" alt=""> Instagram Time Calculator
 
 I wanted to know how much time I'd spent on Instagram since I joined. Instagram's export lists when I did things like save a post or send a message. This app uses those timestamps to estimate how long I spent there.
 
@@ -24,7 +24,7 @@ To add the icon to your Linux applications menu, move the executable to the fold
 
 Choose **Load sample data** to try the charts before you request your own export. The app generates the sample on your computer.
 
-![File picker and sample data option](sample_screenshots/homepage.png)
+![File picker and sample data option](docs/screenshots/homepage.png)
 
 ## Get your Instagram data
 
@@ -51,19 +51,19 @@ For messages, the app uses the sender flag when available. Otherwise it tries th
 
 The daily average includes days without activity. The date range starts with the earliest event the app found and ends with the latest. Dates use your computer's time zone.
 
-![Estimated hours, active days and daily average](sample_screenshots/statiscits%20example.png)
+![Estimated hours, active days and daily average](docs/screenshots/statistics.png)
 
 The dotted line marks your monthly average. Use the zoom buttons or hold Alt while scrolling to change the scale.
 
-![Monthly hours with an average line](sample_screenshots/monthly%20usage%20example.png)
+![Monthly hours with an average line](docs/screenshots/monthly.png)
 
 The hourly chart adds up time spent at each hour of the day. Its filters count back from the last timed event in the export.
 
-![Usage by hour of the day](sample_screenshots/hourly%20usage%20example.png)
+![Usage by hour of the day](docs/screenshots/hourly.png)
 
 A session that crosses New Year's Eve counts once in the year it started. Each year gets its share of the minutes.
 
-![Sessions and hours by year](sample_screenshots/yearly%20detailed%20usage%20example.png)
+![Sessions and hours by year](docs/screenshots/yearly.png)
 
 ## Devices and login locations
 
@@ -75,11 +75,11 @@ If a location is missing, select **Look up** to send that IP to GeoJS. The resul
 
 IP lookups can show your provider's network or a VPN exit point. They can't tell you exactly where a phone was when it logged in.
 
-![Sample device and network breakdown](sample_screenshots/device%20and%20location%20example.png)
+![Sample device and network breakdown](docs/screenshots/devices.png)
 
 ## Run from source
 
-Open `index.html` in a recent browser. Keep the JavaScript, CSS, `logo.png` and `favicon.ico` files next to it.
+Open `app/index.html` in a recent browser. Keep the other files in `app/` next to it.
 
 To build both downloads on Linux or WSL, install Go 1.22 or later and LLVM (`llvm-rc` and `llvm-cvtres` for the Windows icon). Run `sh build.sh` from the repository root. The files go into `dist/`. The launcher copies the bundled app files into the local cache and opens the page without starting a server.
 

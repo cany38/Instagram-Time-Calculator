@@ -18,7 +18,7 @@ PATH="$tmp/bin" "$app" --install-shortcut
 entry="$XDG_DATA_HOME/applications/instatime.desktop"
 grep -Fq "\"$tmp/Calculator 100%%\"" "$entry"
 grep -Fxq 'Icon=instatime' "$entry"
-cmp logo.png "$XDG_DATA_HOME/icons/hicolor/512x512/apps/instatime.png"
+cmp app/logo.png "$XDG_DATA_HOME/icons/hicolor/512x512/apps/instatime.png"
 test ! -d "$XDG_CACHE_HOME/InstaTime"
 
 if command -v gio >/dev/null; then
@@ -28,5 +28,5 @@ if command -v gio >/dev/null; then
     PATH="$tmp/bin" "$gio" launch "$entry"
     page=$(timeout 10 cat "$XDG_CACHE_HOME/opened")
     test "$page" = "file://$XDG_CACHE_HOME/InstaTime/app/index.html"
-    cmp logo.png "$XDG_CACHE_HOME/InstaTime/app/logo.png"
+    cmp app/logo.png "$XDG_CACHE_HOME/InstaTime/app/logo.png"
 fi

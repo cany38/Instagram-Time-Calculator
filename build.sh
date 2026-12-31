@@ -8,7 +8,9 @@ trap 'rm -rf "$work"' EXIT
 export CGO_ENABLED=0 GOARCH=amd64 GOPROXY=off GOTOOLCHAIN=local GOWORK=off
 
 # Go links Windows resources when building the package, not a single .go file.
-cp go.mod launcher.go index.html styles.css analysis.js app.js charts.js parser.js sample-data.js logo.png favicon.ico "$work/"
+cp go.mod "$work/"
+cd app
+cp launcher.go index.html styles.css analysis.js app.js charts.js parser.js sample-data.js logo.png favicon.ico "$work/"
 cd "$work"
 printf '1 ICON "favicon.ico"\n' > icon.rc
 llvm-rc /no-preprocess /FO icon.res icon.rc
