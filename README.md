@@ -1,4 +1,4 @@
-# Instagram Time Calculator
+# <img src="logo.png" width="48" height="48" align="center" alt=""> Instagram Time Calculator
 
 I wanted to know how much time I'd spent on Instagram since I joined. Instagram's export lists when I did things like save a post or send a message. This app uses those timestamps to estimate how long I spent there.
 
@@ -19,6 +19,8 @@ On Linux, open the file's properties and allow it to run as a program. Then doub
 chmod +x Instagram-Time-Calculator-Linux-x86_64
 ./Instagram-Time-Calculator-Linux-x86_64
 ```
+
+To add the icon to your Linux applications menu, move the executable to the folder where you want to keep it. Run `./Instagram-Time-Calculator-Linux-x86_64 --install-shortcut` there. If you move the file later, run the command again from its new folder.
 
 Choose **Load sample data** to try the charts before you request your own export. The app generates the sample on your computer.
 
@@ -73,11 +75,11 @@ Your ZIP stays on your computer. Selecting an IP opens IPinfo in your browser an
 
 ## Run from source
 
-Open `index.html` in a recent browser. Keep the JavaScript and CSS files next to it.
+Open `index.html` in a recent browser. Keep the JavaScript, CSS, `logo.png` and `favicon.ico` files next to it.
 
-To build both downloads from Linux or WSL, install Go 1.22 or later and run `sh build.sh`. The files go into `dist/`. The launcher copies the bundled app files into the local cache and opens the page without starting a server.
+To build both downloads on Linux or WSL, install Go 1.22 or later and LLVM (`llvm-rc` and `llvm-cvtres` for the Windows icon). Run `sh build.sh` from the repository root. The files go into `dist/`. The launcher copies the bundled app files into the local cache and opens the page without starting a server.
 
-The browser tests use Python, Playwright and Chromium. Run `python -B tests/test_offline.py -v` from the repository root.
+The browser tests use Python, Playwright and Chromium. Run `python -B tests/test_offline.py -v` from the repository root. After building on x64 Linux or WSL, run `sh tests/test_shortcut.sh` to test the menu entry in a temporary folder.
 
 ## 📄 License
 

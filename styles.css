@@ -15,16 +15,14 @@
 [hidden] { display: none !important; }
 body, h1, h2, h3, p { margin: 0; }
 .wrap { width: min(1190px, 93%); margin: auto; }
-.row, .actions, .brand, .local { display: flex; align-items: center; gap: 12px; }
+.row, .actions, .brand { display: flex; align-items: center; gap: 12px; }
 .row { justify-content: space-between; flex-wrap: wrap; }
 .actions { flex-wrap: wrap; gap: 8px; }
-header { border-bottom: 1px solid var(--line); padding: 18px 0; }
-.brand { font-size: 18px; font-weight: 700; letter-spacing: -.4px; }
-.mark { width: 32px; height: 32px; border: 3px solid var(--accent); border-radius: 50%; position: relative; }
-.mark::after { content: ''; position: absolute; top: 4px; left: 12px; width: 7px; height: 9px; border-left: 2px solid; border-bottom: 2px solid; transform: skewY(25deg); }
+header { border-bottom: 1px solid var(--line); padding: 14px 0; }
+.brand { gap: 8px; font-size: 18px; font-weight: 700; letter-spacing: -.4px; }
+.brand img { flex: none; }
 .local, .ok, #kpi-active-days, a, .link { color: var(--accent); }
-.local { gap: 7px; font-size: 13px; }
-.local::before { content: ''; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
+.local { font-size: 13px; }
 .intro { margin: clamp(32px, 5vw, 64px) 0 28px; }
 h1 { font-size: clamp(29px, 4vw, 46px); letter-spacing: -.045em; line-height: 1.15; margin-bottom: 12px; }
 h2 { font-size: 19px; letter-spacing: -.025em; line-height: 1.3; }
@@ -97,6 +95,7 @@ ol { padding-left: 22px; }
 @media (max-width: 800px) { .start { grid-template-columns: 1fr; } }
 @media (max-width: 480px) {
     .brand { font-size: 16px; gap: 6px; }
+    .brand img { width: 36px; height: 36px; }
     .local { font-size: 12px; }
     #stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
     #stats > div { padding: 14px; }

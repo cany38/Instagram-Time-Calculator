@@ -1,4 +1,4 @@
-"""Run against the source directory or the files unpacked by the Windows app."""
+"""Run against the source directory or the files unpacked by either launcher."""
 import io
 import json
 import os
@@ -133,6 +133,19 @@ class OfflineTest(unittest.TestCase):
         self.p.get_by_role('button', name='7 days', exact=True).click()
         self.assertIn('6 min', self.p.inner_text('#hourly-chart-subtitle'))
         self.assertEqual(rows(self.report(), 'messages')[0], ['2', '66.7%'])
+
+    def test_header_and_tab_icons_load_offline(self):
+        logo = self.p.locator('header img')
+        self.assertTrue(logo.is_visible())
+        self.assertTrue(logo.evaluate('img => img.naturalWidth >= img.width && img.naturalWidth === img.naturalHeight'))
+        self.assertTrue(self.p.evaluate('''async () => {
+            const icon = document.querySelector('link[rel~="icon"]');
+            if (!icon || !icon.href.startsWith('file:')) return false;
+            const image = new Image();
+            image.src = icon.href;
+            await image.decode();
+            return image.naturalWidth >= 16 && image.naturalHeight === image.naturalWidth;
+        }'''))
 
     def test_demo_offline_and_mobile(self):
         self.assertFalse(self.p.is_visible('#export-md-btn'))
